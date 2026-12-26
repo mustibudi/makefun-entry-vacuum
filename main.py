@@ -1,63 +1,76 @@
-"""Wordless Standoff: Robot Vacuum vs. One Stubborn Sock.
+"""Wordless western standoff: round vacuum versus one stubborn sock.
 
-Draws one square, wordless visual-comedy image with the standard library
-only: a round robot vacuum in a western-style duel with one lone sock on a
-living-room rug. Writes /output/entry.png (1024x1024). No text anywhere.
+Standard library only. Draws one square 1024x1024 picture with no text:
+two big silhouettes face off at the centre of a simple dark arena.
+Writes /output/entry.png when that folder exists, else ./entry.png.
 """
 import math
+import random
 import struct
 import zlib
 from pathlib import Path
 
-W = H = 1024
+S = 2
+W = H = 1024 * S
+OUT = 1024
+
+INK = (17, 20, 22)
+CREAM = (240, 232, 214)
+SILVER = (206, 218, 215)
+TEAL = (27, 133, 126)
+TEAL_DARK = (17, 84, 80)
+CORAL = (233, 71, 43)
+CORAL_DARK = (196, 52, 34)
+YELLOW = (246, 184, 49)
+BROWN = (150, 94, 48)
+BROWN_DARK = (105, 63, 32)
+TAN = (198, 156, 94)
 
 
 class Canvas:
     def __init__(self):
         self.px = bytearray(W * H * 3)
 
-    def set(self, x, y, color, alpha=1.0):
-        if 0 <= x < W and 0 <= y < H:
-            i = (y * W + x) * 3
-            if alpha >= 1.0:
-                self.px[i:i + 3] = bytes(color)
-            else:
-                for k in range(3):
-                    self.px[i + k] = int(self.px[i + k] * (1 - alpha) + color[k] * alpha)
+    def _row(self, y, x0, x1, color, alpha=1.0):
+        x0 = max(0, int(x0))
+        x1 = min(W - 1, int(x1))
+        y = int(y)
+        if x1 < x0 or not (0 <= y < H):
+            return
+        i = (y * W + x0) * 3
+        n = x1 - x0 + 1
+        if alpha >= 1.0:
+            self.px[i:i + n * 3] = bytes(color) * n
+        else:
+            for k in range(n):
+                j = i + k * 3
+                for c in range(3):
+                    self.px[j + c] = int(self.px[j + c] * (1 - alpha) + color[c] * alpha)
 
-    def vgrad(self, top, bottom, y0=0, y1=H):
-        for y in range(y0, y1):
-            t = (y - y0) / max(1, y1 - y0 - 1)
+    def vgrad(self, top, bottom):
+        for y in range(H):
+            t = y / (H - 1)
             c = tuple(int(top[k] + (bottom[k] - top[k]) * t) for k in range(3))
             self.px[y * W * 3:(y + 1) * W * 3] = bytes(c) * W
 
     def rect(self, x0, y0, x1, y1, color, alpha=1.0):
-        for y in range(max(0, y0), min(H, y1)):
-            for x in range(max(0, x0), min(W, x1)):
-                self.set(x, y, color, alpha)
+        for y in range(int(y0 * S), int(y1 * S) + 1):
+            self._row(y, x0 * S, x1 * S, color, alpha)
 
     def ellipse(self, cx, cy, rx, ry, color, alpha=1.0):
+        cx, cy, rx, ry = cx * S, cy * S, rx * S, ry * S
         for y in range(int(cy - ry), int(cy + ry) + 1):
-            if ry == 0:
-                continue
             t = (y - cy) / ry
             if abs(t) > 1:
                 continue
             dx = rx * math.sqrt(1 - t * t)
-            for x in range(int(cx - dx), int(cx + dx) + 1):
-                self.set(x, y, color, alpha)
+            self._row(y, cx - dx, cx + dx, color, alpha)
 
     def circle(self, cx, cy, r, color, alpha=1.0):
         self.ellipse(cx, cy, r, r, color, alpha)
 
-    def ring(self, cx, cy, r, width, color, alpha=1.0):
-        for y in range(int(cy - r - width), int(cy + r + width) + 1):
-            for x in range(int(cx - r - width), int(cx + r + width) + 1):
-                d = math.hypot(x - cx, y - cy)
-                if r - width / 2 <= d <= r + width / 2:
-                    self.set(x, y, color, alpha)
-
     def polygon(self, pts, color, alpha=1.0):
+        pts = [(x * S, y * S) for x, y in pts]
         ys = [p[1] for p in pts]
         for y in range(int(min(ys)), int(max(ys)) + 1):
             nodes = []
@@ -68,235 +81,197 @@ class Canvas:
                     nodes.append(x0 + (y - y0) * (x1 - x0) / (y1 - y0))
             nodes.sort()
             for i in range(0, len(nodes) - 1, 2):
-                for x in range(int(nodes[i]), int(nodes[i + 1]) + 1):
-                    self.set(x, y, color, alpha)
+                self._row(y, nodes[i], nodes[i + 1], color, alpha)
 
     def capsule(self, x0, y0, x1, y1, width, color, alpha=1.0):
-        steps = max(2, int(math.hypot(x1 - x0, y1 - y0)))
+        dx, dy = x1 - x0, y1 - y0
+        length = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / length * width / 2, dx / length * width / 2
+        self.polygon([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny),
+                      (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)], color, alpha)
+        self.circle(x0, y0, width / 2, color, alpha)
+        self.circle(x1, y1, width / 2, color, alpha)
+
+    def rrect(self, x0, y0, x1, y1, r, color, alpha=1.0):
+        self.rect(x0 + r, y0, x1 - r, y1, color, alpha)
+        self.rect(x0, y0 + r, x1, y1 - r, color, alpha)
+        for cx, cy in ((x0 + r, y0 + r), (x1 - r, y0 + r),
+                       (x0 + r, y1 - r), (x1 - r, y1 - r)):
+            self.circle(cx, cy, r, color, alpha)
+
+    def arc(self, cx, cy, r, a0, a1, width, color, alpha=1.0):
+        steps = max(8, int(abs(a1 - a0) * r / 4))
         for i in range(steps + 1):
+            a = a0 + (a1 - a0) * i / steps
+            self.circle(cx + r * math.cos(a), cy + r * math.sin(a),
+                        width / 2, color, alpha)
+
+    def curve(self, p0, p1, p2, width, color, alpha=1.0):
+        steps = 28
+        prev = p0
+        for i in range(1, steps + 1):
             t = i / steps
-            self.circle(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, width / 2, color, alpha)
-
-    def curve(self, pts, width, color, alpha=1.0):
-        ext = [pts[0]] + list(pts) + [pts[-1]]
-        total = []
-        for i in range(len(ext) - 3):
-            p0, p1, p2, p3 = ext[i:i + 4]
-            for j in range(24):
-                t = j / 24
-                t2, t3 = t * t, t * t * t
-                x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t +
-                           (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
-                           (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
-                y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t +
-                           (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
-                           (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
-                total.append((x, y))
-        total.append(pts[-1])
-        n = len(total)
-        for i in range(n - 1):
-            w = width * (1 - 0.45 * i / n)
-            self.capsule(total[i][0], total[i][1], total[i + 1][0],
-                         total[i + 1][1], w, color, alpha)
-
-    def save(self, path):
-        raw = b"".join(b"\x00" + bytes(self.px[y * W * 3:(y + 1) * W * 3])
-                       for y in range(H))
-
-        def chunk(tag, data):
-            c = struct.pack(">I", len(data)) + tag + data
-            return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-
-        png = (b"\x89PNG\r\n\x1a\n"
-               + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
-               + chunk(b"IDAT", zlib.compress(raw, 6))
-               + chunk(b"IEND", b""))
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_bytes(png)
+            x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0]
+            y = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]
+            self.capsule(prev[0], prev[1], x, y, width, color, alpha)
+            prev = (x, y)
 
 
-INK = (43, 34, 38)
-CREAM = (255, 246, 228)
-WHITE = (255, 252, 246)
+def eye(cv, cx, cy, r, look):
+    cv.circle(cx, cy, r + 7, INK)
+    cv.circle(cx, cy, r, (252, 250, 244))
+    cv.circle(cx + look, cy - 2, r * 0.48, INK)
+    cv.circle(cx + look - r * 0.16, cy - r * 0.3, r * 0.15, (255, 255, 255))
 
 
-def dust_puff(c, cx, cy, r, alpha=0.5):
-    for dx, dy, rr in [(0, 0, r), (-r * 0.7, r * 0.2, r * 0.65),
-                       (r * 0.7, r * 0.2, r * 0.6), (0, -r * 0.45, r * 0.55)]:
-        c.circle(cx + dx, cy + dy, rr, (238, 226, 205), alpha)
+def draw_vacuum(cv):
+    cx, cy = 315, 578
+    # soft ground shadow
+    cv.ellipse(cx, 742, 205, 34, (0, 0, 0), 0.38)
+    # body: thick dark outline, cream shell
+    cv.ellipse(cx, cy, 202, 160, INK)
+    cv.ellipse(cx, cy, 188, 146, CREAM)
+    # top deck: silver ring and teal plate peeking out round the hat
+    cv.ellipse(cx - 6, cy - 48, 162, 112, INK)
+    cv.ellipse(cx - 6, cy - 48, 150, 101, SILVER)
+    cv.ellipse(cx - 6, cy - 56, 116, 72, TEAL)
+    cv.ellipse(cx - 6, cy - 56, 100, 59, CREAM)
+    # vent arcs on the deck ring, either side of the hat
+    cv.arc(cx - 6, cy - 48, 132, math.pi * 0.92, math.pi * 1.28, 9, TEAL_DARK)
+    cv.arc(cx - 6, cy - 48, 132, math.pi * 1.72, math.pi * 2.08, 9, TEAL_DARK)
+    # front bumper crescent
+    cv.ellipse(cx, cy + 58, 176, 88, (37, 48, 52))
+    cv.ellipse(cx, cy + 28, 176, 88, CREAM)
+    for dx in (-120, -60, 0, 60, 120):
+        cv.circle(cx + dx, cy + 128 - abs(dx) * 0.16, 9, TEAL)
+    # two stubby wheels under the bumper
+    for dx in (-112, 112):
+        cv.ellipse(cx + dx, cy + 158, 44, 20, INK)
+        cv.ellipse(cx + dx, cy + 154, 30, 12, (58, 70, 74))
+    # face: big eyes looking right, toward the sock
+    eye(cv, cx - 38, cy + 6, 37, 14)
+    eye(cv, cx + 52, cy + 6, 37, 14)
+    # angry brows, sloping down toward the foe
+    cv.capsule(cx - 92, cy - 58, cx - 6, cy - 34, 21, INK)
+    cv.capsule(cx + 104, cy - 58, cx + 22, cy - 34, 21, INK)
+    # grim mouth
+    cv.capsule(cx - 6, cy + 66, cx + 66, cy + 62, 12, INK)
+    # cowboy hat, perched high so the deck ring stays visible
+    hx, hy = cx - 24, cy - 168
+    cv.ellipse(hx, hy + 16, 178, 46, INK)
+    cv.ellipse(hx, hy + 14, 166, 38, BROWN)
+    cv.ellipse(hx, hy - 28, 102, 72, INK)
+    cv.ellipse(hx, hy - 28, 91, 62, BROWN)
+    cv.ellipse(hx, hy - 72, 48, 18, BROWN_DARK)
+    cv.polygon([(hx - 92, hy - 8), (hx + 92, hy - 8),
+                (hx + 98, hy + 18), (hx - 98, hy + 18)], CORAL_DARK)
+    cv.ellipse(hx, hy + 40, 166, 25, BROWN)
+
+
+def draw_sock(cv):
+    # ground shadow
+    cv.ellipse(712, 752, 175, 32, (0, 0, 0), 0.38)
+    # silhouette: leg down, foot toe pointing left at the vacuum
+    cv.capsule(722, 392, 722, 628, 196, INK)
+    cv.capsule(722, 652, 612, 664, 176, INK)
+    cv.capsule(722, 392, 722, 628, 164, CORAL)
+    cv.capsule(722, 652, 612, 664, 144, CORAL)
+    # heel patch tucked at the back of the foot
+    cv.ellipse(786, 664, 34, 52, INK)
+    cv.ellipse(786, 664, 25, 43, YELLOW)
+    # toe cap as a crescent at the very tip of the foot
+    cv.circle(598, 664, 62, INK)
+    cv.circle(598, 664, 52, TEAL)
+    cv.circle(634, 664, 58, CORAL)
+    cv.arc(598, 664, 52, math.pi * 0.6, math.pi * 1.4, 7, CREAM)
+    # cuff: cream block, thick outline, saturated stripes
+    cv.rrect(624, 292, 820, 424, 34, INK)
+    cv.rrect(638, 306, 806, 410, 26, CREAM)
+    cv.rect(638, 330, 806, 358, CORAL)
+    cv.rect(638, 364, 806, 388, TEAL)
+    cv.rect(638, 392, 806, 410, YELLOW)
+    # knit ticks on the cuff stripes
+    for x in range(656, 800, 24):
+        cv.capsule(x, 334, x, 354, 6, CREAM, 0.85)
+    # face on the leg: big eyes looking left, toward the vacuum
+    eye(cv, 684, 532, 35, -13)
+    eye(cv, 762, 532, 35, -13)
+    cv.capsule(640, 478, 712, 500, 20, INK)
+    cv.capsule(806, 478, 734, 500, 20, INK)
+    # stubborn grimace
+    cv.capsule(688, 600, 762, 594, 12, INK)
+    for x in (706, 726, 746):
+        cv.capsule(x, 592, x, 606, 6, INK)
+
+
+def draw_tumbleweed(cv, cx, cy, r):
+    rng = random.Random(7)
+    cv.ellipse(cx, cy + r * 0.92, r * 0.95, 16, (0, 0, 0), 0.32)
+    for i in range(52):
+        a0 = rng.uniform(0, math.tau)
+        a1 = a0 + rng.uniform(1.4, 3.4)
+        rr = r * rng.uniform(0.55, 1.0)
+        p0 = (cx + rr * math.cos(a0), cy + rr * math.sin(a0) * 0.92)
+        p2 = (cx + rr * math.cos(a1), cy + rr * math.sin(a1) * 0.92)
+        mid = ((p0[0] + p2[0]) / 2 + rng.uniform(-34, 34),
+               (p0[1] + p2[1]) / 2 + rng.uniform(-34, 34))
+        color = TAN if i % 3 else BROWN_DARK
+        cv.curve(p0, mid, p2, rng.uniform(6, 10), color)
+    for i in range(10):
+        a0 = rng.uniform(0, math.tau)
+        cv.arc(cx, cy, r * rng.uniform(0.82, 1.0), a0,
+               a0 + rng.uniform(0.7, 1.6), 8, TAN)
 
 
 def draw():
-    c = Canvas()
-    # living-room wall and floor
-    c.vgrad((240, 214, 178), (222, 182, 140), 0, 560)
-    c.vgrad((168, 116, 74), (122, 80, 48), 560, H)
-    for gx in range(-200, W + 200, 128):                     # floorboards
-        c.capsule(gx, 560, gx - 130, H, 5, (104, 68, 40), 0.8)
-    c.rect(0, 548, W, 562, (196, 156, 112))                  # skirting
-    # window with high-noon sun, left
-    c.rect(84, 84, 372, 420, (120, 84, 56))
-    c.rect(100, 100, 356, 404, (178, 222, 240))
-    c.vgrad((150, 205, 238), (226, 240, 248), 100, 404)
-    c.circle(286, 176, 44, (255, 226, 120))
-    c.circle(286, 176, 60, (255, 226, 120), 0.35)
-    c.ellipse(176, 300, 74, 24, WHITE, 0.9)
-    c.ellipse(300, 336, 62, 20, WHITE, 0.85)
-    c.rect(220, 100, 236, 404, (120, 84, 56))
-    c.rect(100, 244, 356, 260, (120, 84, 56))
-    c.polygon([(84, 84), (150, 84), (128, 420), (84, 420)], (198, 84, 70))
-    c.polygon([(372, 84), (306, 84), (328, 420), (372, 420)], (198, 84, 70))
-    # picture frame (abstract shapes, no words) and plant, right
-    c.rect(664, 104, 912, 300, (110, 76, 50))
-    c.rect(682, 122, 894, 282, (250, 240, 218))
-    c.circle(788, 190, 52, (240, 170, 80))
-    c.polygon([(682, 282), (770, 208), (842, 282)], (120, 150, 110))
-    c.polygon([(788, 282), (856, 224), (894, 282)], (96, 128, 92))
-    c.polygon([(918, 560), (1006, 560), (990, 452), (934, 452)], (190, 96, 64))
-    for a in range(7):
-        ang = -math.pi / 2 + (a - 3) * 0.42
-        x1 = 962 + math.cos(ang) * 128
-        y1 = 452 + math.sin(ang) * 128
-        c.curve([(962, 452), (962 + math.cos(ang) * 70, 452 + math.sin(ang) * 80),
-                 (x1, y1)], 15, (74, 138, 84))
-    # sofa hint behind the rug
-    c.rect(392, 392, 680, 560, (96, 120, 140))
-    c.rect(392, 392, 680, 452, (112, 138, 158))
-    c.rect(520, 452, 536, 560, (80, 102, 122))
-    c.rect(414, 458, 502, 528, (226, 170, 84))
-    c.rect(558, 458, 646, 528, (206, 104, 88))
-    c.rect(414, 458, 502, 472, (240, 192, 110))
-    c.rect(558, 458, 646, 472, (222, 128, 110))
-
-    # sunbeam across the rug, like a duel at high noon
-    c.polygon([(356, 404), (560, 560), (900, 1024), (430, 1024)],
-              (255, 236, 180), 0.20)
-    # the rug: a wide oval arena with rings and fringe
-    c.ellipse(512, 792, 452, 196, (166, 70, 60))
-    c.ellipse(512, 792, 420, 176, (196, 96, 76))
-    c.ellipse(512, 792, 356, 142, (226, 150, 104))
-    c.ellipse(512, 792, 282, 108, (240, 196, 140))
-    for k in range(28):
-        a = k / 28 * 2 * math.pi
-        x0 = 512 + math.cos(a) * 446
-        y0 = 792 + math.sin(a) * 192
-        c.capsule(x0, y0, x0 + math.cos(a) * 22, y0 + math.sin(a) * 12,
-                  6, (226, 196, 160))
-    # clean arc the vacuum has already swept, stopping at the sock
-    for k in range(40):
-        a = math.pi * (0.95 + k / 40 * 0.85)
-        c.circle(512 + math.cos(a) * 330, 792 + math.sin(a) * 128, 15,
-                 (250, 226, 182), 0.5)
-
-    # long western shadows
-    c.polygon([(300, 806), (470, 806), (700, 952), (470, 962)], (90, 50, 36), 0.30)
-    c.polygon([(726, 800), (800, 800), (960, 930), (850, 940)], (90, 50, 36), 0.30)
-
-    # ---------- the sock: standing its ground ----------
-    sx, sy = 764, 800                                        # sock foot base
-    # body: upright tube leaning back, heel bump, toe pointing at the vacuum
-    c.polygon([(sx - 38, sy), (sx - 30, sy - 210), (sx + 44, sy - 226),
-               (sx + 52, sy - 96), (sx + 96, sy - 60), (sx + 92, sy - 6),
-               (sx + 30, sy + 8)], (240, 240, 244))
-    c.polygon([(sx - 38, sy), (sx - 30, sy - 210), (sx - 6, sy - 214),
-               (sx - 12, sy)], (214, 216, 226))
-    c.ellipse(sx + 78, sy - 34, 34, 30, (240, 240, 244))     # toe round
-    c.ellipse(sx + 52, sy - 92, 26, 34, (222, 224, 234))     # heel
-    # cuff stripes
-    for i, col in enumerate([(206, 64, 58), (250, 246, 238), (52, 96, 150)]):
-        y0 = sy - 226 + i * 22
-        c.polygon([(sx - 31 + i, y0 + 16), (sx + 45, y0), (sx + 46, y0 + 20),
-                   (sx - 30 + i, y0 + 36)], col)
-    # stubborn face on the sock: narrowed eyes, flat mouth, raised brow
-    for ex in (sx - 2, sx + 34):
-        c.ellipse(ex, sy - 132, 11, 7, WHITE)
-        c.circle(ex - 4, sy - 132, 4.5, INK)
-    c.capsule(sx - 16, sy - 150, sx + 8, sy - 144, 6, INK)
-    c.capsule(sx + 48, sy - 150, sx + 24, sy - 144, 6, INK)
-    c.capsule(sx + 2, sy - 104, sx + 32, sy - 104, 6, (150, 70, 70))
-    c.ellipse(sx - 18, sy - 112, 12, 8, (246, 170, 160), 0.8)
-    # arms akimbo: two little loops at its sides
-    c.curve([(sx - 34, sy - 120), (sx - 78, sy - 96), (sx - 40, sy - 62)],
-            13, (222, 224, 234))
-    c.curve([(sx + 52, sy - 118), (sx + 92, sy - 92), (sx + 58, sy - 58)],
-            13, (222, 224, 234))
-    # sweat drop of effort, and dust at its toe
-    c.polygon([(sx + 66, sy - 196), (sx + 54, sy - 168), (sx + 78, sy - 168)],
-              (120, 190, 230))
-    c.circle(sx + 66, sy - 166, 12, (120, 190, 230))
-    dust_puff(c, sx + 116, sy + 6, 26, 0.45)
-    dust_puff(c, sx - 66, sy + 10, 20, 0.4)
-
-    # ---------- the robot vacuum: gunslinger ----------
-    vx, vy = 318, 742                                        # vacuum centre
-    c.ellipse(vx, vy + 84, 176, 40, (0, 0, 0), 0.22)
-    # body: squat disc with a domed top
-    c.ellipse(vx, vy + 34, 172, 78, (52, 56, 66))
-    c.ellipse(vx, vy + 18, 172, 78, (84, 92, 108))
-    c.ellipse(vx, vy - 6, 150, 66, (112, 122, 140))
-    c.ellipse(vx - 44, vy - 34, 72, 30, (156, 166, 184), 0.85)
-    c.ring(vx, vy - 2, 118, 7, (70, 78, 94), 0.9)
-    # bumper facing the sock, with a determined sensor eye
-    c.ellipse(vx + 128, vy + 22, 52, 44, (64, 70, 84))
-    c.circle(vx + 146, vy + 8, 21, (30, 34, 44))
-    c.circle(vx + 146, vy + 8, 13, (96, 200, 230))
-    c.circle(vx + 152, vy + 2, 5, WHITE)
-    c.capsule(vx + 118, vy - 26, vx + 168, vy - 14, 10, INK)  # brow over eye
-    # lidar turret like a cowboy hat
-    c.ellipse(vx - 30, vy - 66, 74, 20, (64, 70, 84))
-    c.ellipse(vx - 30, vy - 84, 46, 30, (84, 92, 108))
-    c.rect(vx - 76, vy - 76, vx + 16, vy - 62, (150, 96, 58))  # hat band
-    c.circle(vx - 30, vy - 100, 10, (96, 200, 230))
-    # buttons and a blinking-clean light
-    c.circle(vx + 58, vy - 40, 13, (52, 58, 70))
-    c.circle(vx + 58, vy - 40, 6, (120, 220, 150))
-    c.circle(vx + 96, vy - 18, 10, (52, 58, 70))
-    # side brush drawn like a gunslinger's hand, hovering by its "holster"
-    hx, hy = vx + 168, vy + 66
-    for k in range(5):
-        a = -0.9 + k * 0.45
-        c.capsule(hx, hy, hx + math.cos(a) * 62, hy + math.sin(a) * 40,
-                  9, (240, 190, 90))
-    c.circle(hx, hy, 17, (84, 92, 108))
-    c.circle(hx, hy, 8, (52, 58, 70))
-    # other brush trailing behind, kicking up dust
-    for k in range(4):
-        a = math.pi + (k - 1.5) * 0.4
-        c.capsule(vx - 162, vy + 62, vx - 162 + math.cos(a) * 54,
-                  vy + 62 + math.sin(a) * 34, 9, (240, 190, 90))
-    dust_puff(c, vx - 216, vy + 86, 34, 0.55)
-    dust_puff(c, vx - 262, vy + 96, 24, 0.45)
-    dust_puff(c, vx + 196, vy + 96, 20, 0.4)
-    # wheel peeking under the body
-    c.ellipse(vx - 66, vy + 92, 34, 18, (34, 38, 48))
-    c.ellipse(vx + 84, vy + 92, 34, 18, (34, 38, 48))
-
-    # tumbleweed of dust rolling between them
-    tx, ty = 560, 836
-    for k in range(9):
-        a = k / 9 * 2 * math.pi
-        c.curve([(tx, ty), (tx + math.cos(a) * 34, ty + math.sin(a) * 26),
-                 (tx + math.cos(a + 0.7) * 44, ty + math.sin(a + 0.7) * 34)],
-                5, (196, 168, 128), 0.9)
-    c.ring(tx, ty, 40, 5, (178, 148, 108), 0.8)
-    dust_puff(c, tx - 70, ty + 26, 18, 0.4)
-    # stare-down lines in the air between eye and sock
-    for dy in (-26, 0, 26):
-        c.capsule(vx + 196, vy + 8 + dy, 668, 668 + dy, 5, (120, 90, 70), 0.35)
-    # a single bead of sweat on the vacuum too
-    c.polygon([(vx + 96, vy - 96), (vx + 86, vy - 72), (vx + 106, vy - 72)],
-              (120, 190, 230))
-    c.circle(vx + 96, vy - 70, 10, (120, 190, 230))
-    return c
+    cv = Canvas()
+    cv.vgrad((26, 34, 36), (11, 17, 19))
+    # low muted sun disc behind the duel, nothing else back there
+    cv.circle(512, 452, 332, (104, 80, 50))
+    cv.circle(512, 452, 300, (122, 94, 56))
+    # plain arena ellipse with a sandy rim
+    cv.ellipse(512, 602, 462, 262, (172, 132, 84))
+    cv.ellipse(512, 602, 446, 248, TEAL_DARK)
+    cv.ellipse(512, 596, 402, 212, (22, 98, 92))
+    draw_vacuum(cv)
+    draw_sock(cv)
+    # short tension dashes in the gap between the two faces
+    cv.capsule(538, 498, 592, 498, 10, TAN, 0.85)
+    cv.capsule(548, 540, 602, 540, 10, TAN, 0.85)
+    # one big tumbleweed rolling between them, low in the frame
+    draw_tumbleweed(cv, 512, 778, 88)
+    return cv
 
 
-OUTPUT = "/output/entry.png"
+def write_png(cv, path):
+    raw = bytearray()
+    px = cv.px
+    for y in range(OUT):
+        raw.append(0)
+        row0 = (y * S) * W * 3
+        row1 = (y * S + 1) * W * 3
+        for x in range(OUT):
+            i0 = row0 + x * S * 3
+            i1 = row1 + x * S * 3
+            for c in range(3):
+                raw.append((px[i0 + c] + px[i0 + 3 + c] +
+                            px[i1 + c] + px[i1 + 3 + c]) // 4)
 
+    def chunk(tag, data):
+        body = tag + data
+        return (struct.pack(">I", len(data)) + body +
+                struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF))
 
-def main():
-    """Render the scene and save it to the entry output path."""
-    draw().save(OUTPUT)
+    png = (b"\x89PNG\r\n\x1a\n" +
+           chunk(b"IHDR", struct.pack(">IIBBBBB", OUT, OUT, 8, 2, 0, 0, 0)) +
+           chunk(b"IDAT", zlib.compress(bytes(raw), 9)) +
+           chunk(b"IEND", b""))
+    Path(path).write_bytes(png)
+    return len(png)
 
 
 if __name__ == "__main__":
-    main()
+    canvas = draw()
+    target = "/output/entry.png" if Path("/output").is_dir() else "entry.png"
+    size = write_png(canvas, target)
+    print(target, OUT, "x", OUT, size, "bytes")
