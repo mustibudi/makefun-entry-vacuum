@@ -290,8 +290,12 @@ def draw():
     return c
 
 
+OUTPUT = "/output/entry.png"
+
+
 def main():
-    draw().save("/output/entry.png")
+    """Render the scene and save it to the entry output path."""
+    draw().save(OUTPUT)
 
 
 if __name__ == "__main__":
