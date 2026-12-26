@@ -125,52 +125,71 @@ def eye(cv, cx, cy, r, look):
 
 
 def draw_vacuum(cv):
-    cx, cy = 315, 578
-    # soft ground shadow
-    cv.ellipse(cx, 742, 205, 34, (0, 0, 0), 0.38)
-    # body: thick dark outline, cream shell
-    cv.ellipse(cx, cy, 202, 160, INK)
-    cv.ellipse(cx, cy, 188, 146, CREAM)
-    # top deck: silver ring and teal plate peeking out round the hat
-    cv.ellipse(cx - 6, cy - 48, 162, 112, INK)
-    cv.ellipse(cx - 6, cy - 48, 150, 101, SILVER)
-    cv.ellipse(cx - 6, cy - 56, 116, 72, TEAL)
-    cv.ellipse(cx - 6, cy - 56, 100, 59, CREAM)
-    # vent arcs on the deck ring, either side of the hat
-    cv.arc(cx - 6, cy - 48, 132, math.pi * 0.92, math.pi * 1.28, 9, TEAL_DARK)
-    cv.arc(cx - 6, cy - 48, 132, math.pi * 1.72, math.pi * 2.08, 9, TEAL_DARK)
-    # front bumper crescent
-    cv.ellipse(cx, cy + 58, 176, 88, (37, 48, 52))
-    cv.ellipse(cx, cy + 28, 176, 88, CREAM)
-    for dx in (-120, -60, 0, 60, 120):
-        cv.circle(cx + dx, cy + 128 - abs(dx) * 0.16, 9, TEAL)
-    # two stubby wheels under the bumper
-    for dx in (-112, 112):
-        cv.ellipse(cx + dx, cy + 158, 44, 20, INK)
-        cv.ellipse(cx + dx, cy + 154, 30, 12, (58, 70, 74))
-    # face: big eyes looking right, toward the sock
-    eye(cv, cx - 38, cy + 6, 37, 14)
-    eye(cv, cx + 52, cy + 6, 37, 14)
-    # angry brows, sloping down toward the foe
-    cv.capsule(cx - 92, cy - 58, cx - 6, cy - 34, 21, INK)
-    cv.capsule(cx + 104, cy - 58, cx + 22, cy - 34, 21, INK)
-    # grim mouth
-    cv.capsule(cx - 6, cy + 66, cx + 66, cy + 62, 12, INK)
-    # cowboy hat, perched high so the deck ring stays visible
-    hx, hy = cx - 24, cy - 168
-    cv.ellipse(hx, hy + 16, 178, 46, INK)
-    cv.ellipse(hx, hy + 14, 166, 38, BROWN)
-    cv.ellipse(hx, hy - 28, 102, 72, INK)
-    cv.ellipse(hx, hy - 28, 91, 62, BROWN)
-    cv.ellipse(hx, hy - 72, 48, 18, BROWN_DARK)
-    cv.polygon([(hx - 92, hy - 8), (hx + 92, hy - 8),
-                (hx + 98, hy + 18), (hx - 98, hy + 18)], CORAL_DARK)
-    cv.ellipse(hx, hy + 40, 166, 25, BROWN)
+    cx, cy = 305, 605
+    # wheels tucked under the disc
+    for dx in (-108, 108):
+        cv.ellipse(cx + dx, cy + 122, 46, 19, INK)
+        cv.ellipse(cx + dx, cy + 118, 31, 11, (58, 70, 74))
+    # flat round body: wide and low, so it reads as a disc, not an egg
+    cv.ellipse(cx, cy, 218, 128, INK)
+    cv.ellipse(cx, cy, 204, 115, CREAM)
+    # dark front bumper crescent with sensor dots along it
+    cv.ellipse(cx, cy + 64, 190, 62, (37, 48, 52))
+    cv.ellipse(cx, cy + 30, 190, 62, CREAM)
+    for dx in (-132, -66, 0, 66, 132):
+        cv.circle(cx + dx, cy + 104 - abs(dx) * 0.14, 9, TEAL)
+    # spinning side brush poking out at the front corner, nearest the sock
+    bx, by = 468, 728
+    for ang in (0.5, 2.6, 4.7):
+        ex, ey = bx + 60 * math.cos(ang), by + 34 * math.sin(ang)
+        cv.capsule(bx, by, ex, ey, 19, INK)
+        cv.capsule(bx, by, ex, ey, 12, YELLOW)
+        cv.circle(ex, ey, 10, CREAM)
+    cv.circle(bx, by, 20, INK)
+    cv.circle(bx, by, 13, TEAL)
+    # top deck: silver ring, teal trim, pale lid
+    cv.ellipse(cx, cy - 52, 168, 78, INK)
+    cv.ellipse(cx, cy - 52, 156, 68, SILVER)
+    cv.ellipse(cx, cy - 56, 128, 52, TEAL)
+    cv.ellipse(cx, cy - 56, 112, 42, CREAM)
+    cv.arc(cx, cy - 52, 142, math.pi * 0.15, math.pi * 0.85, 6, TEAL_DARK, 0.8)
+    # power button on the lid
+    cv.circle(cx + 52, cy - 72, 15, INK)
+    cv.circle(cx + 52, cy - 72, 11, TEAL)
+    cv.arc(cx + 52, cy - 72, 6, -2.2, 0.9, 4, CREAM)
+    # lidar turret standing clear on the right of the deck, sensor
+    # window turned toward the sock with its red eye lit
+    lx, ly = 398, 486
+    cv.ellipse(lx, ly + 22, 60, 20, INK)
+    cv.rrect(lx - 54, ly - 34, lx + 54, ly + 22, 16, INK)
+    cv.rrect(lx - 46, ly - 34, lx + 46, ly + 16, 13, TEAL_DARK)
+    cv.ellipse(lx, ly - 34, 54, 21, INK)
+    cv.ellipse(lx, ly - 34, 46, 16, SILVER)
+    cv.ellipse(lx, ly - 36, 26, 9, TEAL)
+    cv.rrect(lx + 12, ly - 20, lx + 46, ly + 8, 9, INK)
+    cv.circle(lx + 31, ly - 6, 8, CORAL)
+    cv.circle(lx + 28, ly - 9, 3, (255, 255, 255))
+    # cowboy hat tipped over the left of the deck, clear of the turret
+    cv.capsule(94, 496, 302, 454, 56, INK)
+    cv.ellipse(190, 436, 82, 64, INK)
+    cv.ellipse(190, 436, 72, 55, BROWN)
+    cv.capsule(96, 494, 300, 452, 38, BROWN)
+    cv.capsule(124, 466, 260, 440, 21, CORAL_DARK)
+    cv.capsule(158, 398, 224, 392, 13, BROWN_DARK, 0.85)
+    # cliff sensor on the rim, facing the foe
+    cv.ellipse(cx + 188, cy + 28, 21, 31, INK)
+    cv.circle(cx + 194, cy + 28, 8, CORAL)
+    # face low on the front, pupils hard over toward the sock
+    eye(cv, cx - 44, cy + 42, 34, 17)
+    eye(cv, cx + 48, cy + 42, 34, 17)
+    cv.capsule(cx - 94, cy - 16, cx - 14, cy + 6, 20, INK)
+    cv.capsule(cx + 100, cy - 16, cx + 28, cy + 6, 20, INK)
+    cv.capsule(cx + 14, cy + 96, cx + 64, cy + 93, 10, CREAM)
 
 
 def draw_sock(cv):
     # ground shadow
-    cv.ellipse(712, 752, 175, 32, (0, 0, 0), 0.38)
+    cv.ellipse(712, 752, 175, 30, (0, 0, 0), 0.25)
     # silhouette: leg down, foot toe pointing left at the vacuum
     cv.capsule(722, 392, 722, 628, 196, INK)
     cv.capsule(722, 652, 612, 664, 176, INK)
@@ -194,10 +213,16 @@ def draw_sock(cv):
     for x in range(656, 800, 24):
         cv.capsule(x, 334, x, 354, 6, CREAM, 0.85)
     # face on the leg: big eyes looking left, toward the vacuum
-    eye(cv, 684, 532, 35, -13)
-    eye(cv, 762, 532, 35, -13)
+    eye(cv, 684, 532, 35, -17)
+    eye(cv, 762, 532, 35, -17)
     cv.capsule(640, 478, 712, 500, 20, INK)
     cv.capsule(806, 478, 734, 500, 20, INK)
+    # one nervous sweat drop, and the toe tapping
+    cv.polygon([(842, 452), (826, 492), (858, 492)], INK)
+    cv.circle(842, 494, 17, INK)
+    cv.polygon([(842, 460), (831, 490), (853, 490)], (140, 205, 210))
+    cv.circle(842, 493, 12, (140, 205, 210))
+    cv.arc(566, 664, 58, math.pi * 0.75, math.pi * 1.25, 7, CREAM, 0.8)
     # stubborn grimace
     cv.capsule(688, 600, 762, 594, 12, INK)
     for x in (706, 726, 746):
@@ -225,21 +250,46 @@ def draw_tumbleweed(cv, cx, cy, r):
 
 def draw():
     cv = Canvas()
-    cv.vgrad((26, 34, 36), (11, 17, 19))
-    # low muted sun disc behind the duel, nothing else back there
-    cv.circle(512, 452, 332, (104, 80, 50))
-    cv.circle(512, 452, 300, (122, 94, 56))
-    # plain arena ellipse with a sandy rim
-    cv.ellipse(512, 602, 462, 262, (172, 132, 84))
-    cv.ellipse(512, 602, 446, 248, TEAL_DARK)
-    cv.ellipse(512, 596, 402, 212, (22, 98, 92))
+    cv.vgrad((34, 29, 27), (13, 15, 17))
+    # sunset through the living-room window behind the duel
+    cv.rrect(288, 60, 736, 414, 18, BROWN_DARK)
+    cv.rect(310, 82, 714, 392, (146, 84, 44))
+    cv.rect(310, 82, 714, 180, (120, 66, 40))
+    cv.circle(512, 308, 118, (196, 128, 62))
+    cv.circle(512, 308, 94, (222, 158, 76))
+    cv.rect(502, 82, 522, 392, BROWN_DARK)
+    cv.rect(310, 226, 714, 242, BROWN_DARK)
+    # floorboards under the rug
+    for y in (852, 916, 972):
+        cv.rect(0, y, 1024, y + 5, (0, 0, 0), 0.35)
+    # the living-room rug: sandy rim, teal field, woven border, fringe
+    cv.rrect(52, 398, 972, 884, 64, (172, 132, 84))
+    cv.rrect(68, 414, 956, 868, 54, TEAL_DARK)
+    cv.rrect(96, 442, 928, 840, 44, (22, 98, 92))
+    for x in range(150, 900, 62):
+        cv.polygon([(x, 424), (x + 14, 438), (x, 452), (x - 14, 438)], TAN, 0.85)
+        cv.polygon([(x, 830), (x + 14, 844), (x, 858), (x - 14, 844)], TAN, 0.85)
+    for x in range(96, 940, 34):
+        cv.capsule(x, 884, x - 6, 912, 9, TAN, 0.9)
+    # dust puffs kicked up behind it
+    for dx, dy, r in ((-196, 62, 24), (-224, 40, 17)):
+        cv.circle(305 + dx, 605 + dy, r, TAN, 0.35)
+    # crumbs and grit still waiting on the sock side of the rug
+    rng = random.Random(11)
+    for _ in range(46):
+        x = rng.uniform(500, 920)
+        y = rng.uniform(700, 812)
+        cv.circle(x, y, rng.uniform(3, 7), TAN if rng.random() < 0.6 else CREAM, 0.9)
+    # long sunset shadows stretching toward the viewer
+    cv.polygon([(150, 706), (452, 706), (318, 884), (34, 884)], (0, 0, 0), 0.34)
+    cv.polygon([(596, 716), (826, 716), (986, 884), (748, 884)], (0, 0, 0), 0.34)
+    # swept-clean path behind the vacuum, crumbs still ahead of it
+    cv.ellipse(280, 676, 226, 88, (92, 176, 162), 0.55)
+    cv.ellipse(280, 676, 182, 64, (116, 194, 178), 0.45)
     draw_vacuum(cv)
     draw_sock(cv)
-    # short tension dashes in the gap between the two faces
-    cv.capsule(538, 498, 592, 498, 10, TAN, 0.85)
-    cv.capsule(548, 540, 602, 540, 10, TAN, 0.85)
     # one big tumbleweed rolling between them, low in the frame
-    draw_tumbleweed(cv, 512, 778, 88)
+    draw_tumbleweed(cv, 512, 812, 76)
     return cv
 
 
